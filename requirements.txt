@@ -1,0 +1,5 @@
+Django>=5.1
+psycopg2-binary>=2.9
+xlsxwriter>=3.2
+requests>=2.32
+python-dotenv>=1.0

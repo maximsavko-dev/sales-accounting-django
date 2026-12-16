@@ -1,0 +1,17 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+*.sqlite3
+db.sqlite3
+
+# ЗАЩИТА ПЕРСОНАЛЬНЫХ ДАННЫХ — никогда не пушить неанонимизированные таблицы!
+*mapping*.csv
+*secret*.csv
+*шифр*.csv
+raw_*.csv
+
+.vscode/
+.idea/
+*.log

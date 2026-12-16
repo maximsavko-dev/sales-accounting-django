@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: painterp_postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-painterp}
+      POSTGRES_USER: ${POSTGRES_USER:-painterp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-painterp_secret}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-painterp} -d ${POSTGRES_DB:-painterp}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    container_name: painterp_web
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_ENGINE: postgresql
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-painterp}
+      POSTGRES_USER: ${POSTGRES_USER:-painterp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-painterp_secret}
+      DJANGO_DEBUG: "True"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-local-secret-change-in-prod}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./sample_data:/app/sample_data:ro
+    command: >
+      sh -c "python backend/manage.py migrate --noinput &&
+             python backend/manage.py shell -c \"from django.contrib.auth import get_user_model; U = get_user_model(); u, _ = U.objects.get_or_create(username='test', defaults={'is_staff': True, 'is_superuser': True}); u.set_password('test'); u.save()\" &&
+             python backend/manage.py import_sales_csv sample_data/masked_orders_data.csv &&
+             python backend/manage.py runserver 0.0.0.0:8000"
+
+volumes:
+  postgres_data:
