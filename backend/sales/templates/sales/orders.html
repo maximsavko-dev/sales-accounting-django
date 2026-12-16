@@ -1,0 +1,76 @@
+{% extends "sales/base.html" %}
+{% load sales_extras %}
+{% block title %}Продажи — Учёт продаж{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Продажи <span class="muted" style="font-weight:400;font-size:18px;">({{ total_found }})</span></h1>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a class="btn btn-blue" href="{% url 'order_create' %}">+ Новый чек</a>
+    <a class="btn" href="{% url 'export_excel' %}?{{ request.GET.urlencode }}">Скачать Excel</a>
+    <a class="btn" href="{% url 'export_csv' %}?{{ request.GET.urlencode }}">Скачать CSV</a>
+  </div>
+</div>
+
+<form method="get" class="card filters">
+  <input type="text" name="q" value="{{ filters.q|default:'' }}" placeholder="Поиск по чеку, артикулу или товару..." style="flex:1;min-width:210px;" />
+  <select name="department">
+    <option value="">Все филиалы</option>
+    {% for d in departments %}
+    <option value="{{ d }}" {% if filters.department == d %}selected{% endif %}>{{ d }}</option>
+    {% endfor %}
+  </select>
+  <select name="brand">
+    <option value="">Все бренды</option>
+    {% for b in brands %}
+    <option value="{{ b }}" {% if filters.brand == b %}selected{% endif %}>{{ b }}</option>
+    {% endfor %}
+  </select>
+  <select name="manager">
+    <option value="">Все менеджеры</option>
+    {% for m in managers %}
+    <option value="{{ m }}" {% if filters.manager == m %}selected{% endif %}>{{ m }}</option>
+    {% endfor %}
+  </select>
+  <select name="segment">
+    <option value="">Все сегменты</option>
+    {% for s in segments %}
+    <option value="{{ s }}" {% if filters.segment == s %}selected{% endif %}>{{ s }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="btn btn-primary">Найти</button>
+  {% if filters.q or filters.department or filters.brand or filters.manager or filters.segment %}
+    <a href="{% url 'orders_list' %}" class="btn">Сбросить</a>
+  {% endif %}
+</form>
+
+<div class="card table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Чек</th>
+        <th>Дата</th>
+        <th>Филиал</th>
+        <th>Менеджер</th>
+        <th>Клиент</th>
+        <th class="num">Позиций</th>
+        <th class="num">Сумма</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for doc in documents %}
+      <tr>
+        <td><a href="{% url 'order_detail' doc.pk %}"><strong>{{ doc.doc_number }}</strong></a></td>
+        <td style="white-space:nowrap;">{{ doc.doc_datetime|date:"d.m.Y H:i" }}</td>
+        <td>{{ doc.department.name }}</td>
+        <td>{{ doc.manager.code }}</td>
+        <td>{{ doc.client.code }} <span class="muted">· {{ doc.client.segment.name }}</span></td>
+        <td class="num">{{ doc.items_count }}</td>
+        <td class="num"><strong>{{ doc.total_amount|fmt_money }}</strong></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" class="muted">По заданным фильтрам продаж не найдено.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

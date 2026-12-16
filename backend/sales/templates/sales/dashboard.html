@@ -1,0 +1,178 @@
+{% extends "sales/base.html" %}
+{% load sales_extras %}
+{% block title %}Обзор — Учёт продаж{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Обзор продаж</h1>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a class="btn btn-blue" href="{% url 'order_create' %}">+ Новый чек</a>
+    <a class="btn" href="{% url 'import_data' %}">Загрузить таблицу</a>
+    <a class="btn" href="{% url 'export_excel' %}">Скачать Excel</a>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="card">
+    <div class="kpi-label">Выручка</div>
+    <div class="kpi-value">{{ a.total_revenue|fmt_money }}</div>
+    <div class="kpi-sub">По {{ a.docs_count }} чекам</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Средний чек</div>
+    <div class="kpi-value">{{ a.avg_check|fmt_money }}</div>
+    <div class="kpi-sub">{{ a.items_count }} позиций в чеках</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Продано ЛКМ</div>
+    <div class="kpi-value">{{ a.total_liters|fmt_num:1 }} л</div>
+    <div class="kpi-sub">Всего продано: {{ a.total_units|fmt_num:0 }} ед.</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Клиенты</div>
+    <div class="kpi-value">{{ a.clients_count }}</div>
+    <div class="kpi-sub">Товаров: {{ a.products_count }} • Брендов: {{ a.brands_count }}</div>
+  </div>
+</div>
+
+<div class="main-grid">
+  <section class="card">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
+      <h2 style="margin:0;">Структура выручки</h2>
+      <div class="seg-tabs" style="margin-bottom:0;" role="tablist">
+        <button type="button" class="seg-tab active" data-panel="panel-brands">Бренды</button>
+        <button type="button" class="seg-tab" data-panel="panel-cats">Категории</button>
+        <button type="button" class="seg-tab" data-panel="panel-managers">Менеджеры</button>
+        <button type="button" class="seg-tab" data-panel="panel-depts">Филиалы</button>
+        <button type="button" class="seg-tab" data-panel="panel-segments">Клиенты</button>
+      </div>
+    </div>
+
+    <div id="panel-brands" class="bar-list">
+      {% for row in a.by_brand %}
+      <div>
+        <div class="bar-row-top">
+          <div>
+            <span class="bar-name">{{ row.label }}</span>
+            <span class="bar-meta">{{ row.docs }} чек. • {{ row.liters|fmt_num:1 }} л</span>
+          </div>
+          <div class="bar-val">{{ row.revenue|fmt_money }} <span class="bar-meta">{{ row.share_pct }}%</span></div>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:{{ row.bar_pct }}%;"></div></div>
+      </div>
+      {% empty %}
+      <p class="muted">Данных пока нет — нажмите «Загрузить таблицу».</p>
+      {% endfor %}
+    </div>
+
+    <div id="panel-cats" class="bar-list hidden">
+      {% for row in a.by_category %}
+      <div>
+        <div class="bar-row-top">
+          <div>
+            <span class="bar-name">{{ row.label }}</span>
+            <span class="bar-meta">{{ row.docs }} чек. • {{ row.units|fmt_num:0 }} шт.</span>
+          </div>
+          <div class="bar-val">{{ row.revenue|fmt_money }} <span class="bar-meta">{{ row.share_pct }}%</span></div>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:{{ row.bar_pct }}%;"></div></div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div id="panel-managers" class="bar-list hidden">
+      {% for row in a.by_manager %}
+      <div>
+        <div class="bar-row-top">
+          <div>
+            <span class="bar-name">{{ row.label }}</span>
+            <span class="bar-meta">{{ row.docs }} чек. • ср. чек {{ row.avg_check|fmt_money }}</span>
+          </div>
+          <div class="bar-val">{{ row.revenue|fmt_money }} <span class="bar-meta">{{ row.share_pct }}%</span></div>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:{{ row.bar_pct }}%;"></div></div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div id="panel-depts" class="bar-list hidden">
+      {% for row in a.by_department %}
+      <div>
+        <div class="bar-row-top">
+          <div>
+            <span class="bar-name">{{ row.label }}</span>
+            <span class="bar-meta">{{ row.docs }} чек.</span>
+          </div>
+          <div class="bar-val">{{ row.revenue|fmt_money }} <span class="bar-meta">{{ row.share_pct }}%</span></div>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:{{ row.bar_pct }}%;"></div></div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div id="panel-segments" class="bar-list hidden">
+      {% for row in a.by_segment %}
+      <div>
+        <div class="bar-row-top">
+          <div>
+            <span class="bar-name">{{ row.label }}</span>
+            <span class="bar-meta">{{ row.clients }} кл. • {{ row.docs }} чек.</span>
+          </div>
+          <div class="bar-val">{{ row.revenue|fmt_money }} <span class="bar-meta">{{ row.share_pct }}%</span></div>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:{{ row.bar_pct }}%;"></div></div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    <section class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <h2 style="margin:0;">Топ-5 товаров по выручке</h2>
+        <a href="{% url 'products_list' %}" style="font-size:13px;">Все товары →</a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:11px;">
+        {% for p in a.top_products %}
+        <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding-bottom:10px;border-bottom:1px solid #F3F4F6;">
+          <div>
+            <div style="font-size:13.5px;font-weight:500;color:#111827;line-height:1.35;">
+              <a href="{% url 'orders_list' %}?q={{ p.sku }}" style="color:#111827;">{{ p.name }}</a>
+            </div>
+            <div style="font-size:12px;color:#6B7280;margin-top:2px;">{{ p.brand }} • продано {{ p.units|fmt_num:0 }} шт.</div>
+          </div>
+          <div style="font-size:13.5px;font-weight:600;white-space:nowrap;">{{ p.revenue|fmt_money }}</div>
+        </div>
+        {% empty %}
+        <p class="muted" style="margin:0;">Нет продаж.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Отчёты для выгрузки</h2>
+      <p class="muted" style="font-size:13px;margin:0 0 12px 0;">
+        Скачайте готовый файл (3 листа в Excel: чеки, бренды и товары) или CSV для внешней аналитики.
+      </p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <a class="btn btn-primary" href="{% url 'export_excel' %}">Excel (.xlsx)</a>
+        <a class="btn" href="{% url 'export_csv' %}">CSV-файл</a>
+        <a class="btn" href="{% url 'orders_list' %}">Все продажи →</a>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+  const tabs = document.querySelectorAll('.seg-tab');
+  const panels = document.querySelectorAll('[id^="panel-"]');
+  tabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      tabs.forEach((b) => b.classList.remove('active'));
+      panels.forEach((p) => p.classList.add('hidden'));
+      btn.classList.add('active');
+      const target = document.getElementById(btn.dataset.panel);
+      if (target) target.classList.remove('hidden');
+    });
+  });
+</script>
+{% endblock %}

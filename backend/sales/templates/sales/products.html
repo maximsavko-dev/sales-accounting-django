@@ -1,0 +1,84 @@
+{% extends "sales/base.html" %}
+{% load sales_extras %}
+{% block title %}Товары — Учёт продаж{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Товары <span class="muted" style="font-weight:400;font-size:18px;">({{ total_found }})</span></h1>
+  <a class="btn btn-blue" href="{% url 'product_create' %}">+ Добавить товар</a>
+</div>
+
+<form method="get" class="card filters">
+  <input type="text" name="q" value="{{ filters.q }}" placeholder="Поиск по артикулу или названию..." style="flex:1;min-width:210px;" />
+  <select name="brand">
+    <option value="">Все бренды</option>
+    {% for b in brands %}
+    <option value="{{ b }}" {% if filters.brand == b %}selected{% endif %}>{{ b }}</option>
+    {% endfor %}
+  </select>
+  <select name="category">
+    <option value="">Все категории</option>
+    {% for c in categories %}
+    <option value="{{ c }}" {% if filters.category == c %}selected{% endif %}>{{ c }}</option>
+    {% endfor %}
+  </select>
+  <select name="sort">
+    <option value="revenue" {% if filters.sort == "revenue" %}selected{% endif %}>Сначала с большей выручкой</option>
+    <option value="qty" {% if filters.sort == "qty" %}selected{% endif %}>Сначала самые продаваемые (шт.)</option>
+    <option value="price" {% if filters.sort == "price" %}selected{% endif %}>Сначала дороже по цене</option>
+    <option value="name" {% if filters.sort == "name" %}selected{% endif %}>По алфавиту</option>
+  </select>
+  <button type="submit" class="btn btn-primary">Показать</button>
+  {% if filters.q or filters.brand or filters.category or filters.sort != "revenue" %}
+    <a href="{% url 'products_list' %}" class="btn">Сбросить</a>
+  {% endif %}
+</form>
+
+<div class="card table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Артикул</th>
+        <th>Наименование</th>
+        <th>Бренд</th>
+        <th>Категория</th>
+        <th class="num">Цена</th>
+        <th class="num">Чеков</th>
+        <th class="num">Продано</th>
+        <th class="num">Выручка</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in products %}
+      <tr>
+        <td class="muted">{{ p.sku }}</td>
+        <td>
+          <strong>{{ p.name }}</strong>
+          {% if p.volume_liters > 0 %}
+            <span class="muted" style="font-size:12px;"> · {{ p.volume_liters|fmt_num:2 }} л</span>
+          {% endif %}
+        </td>
+        <td>{{ p.brand.name }}</td>
+        <td class="muted">{{ p.category.name }}</td>
+        <td class="num">{{ p.shelf_price|fmt_money }}</td>
+        <td class="num">
+          {% if p.docs_count > 0 %}
+            <a href="{% url 'orders_list' %}?q={{ p.sku }}" title="Открыть чеки с этим товаром">{{ p.docs_count }} →</a>
+          {% else %}
+            <span class="muted">0</span>
+          {% endif %}
+        </td>
+        <td class="num">
+          {{ p.sold_qty|fmt_num:0 }} шт.
+          {% if p.sold_liters > 0 %}
+            <div class="muted" style="font-size:11.5px;">{{ p.sold_liters|fmt_num:1 }} л</div>
+          {% endif %}
+        </td>
+        <td class="num"><strong>{{ p.total_revenue|fmt_money }}</strong></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="8" class="muted">По заданным фильтрам товары не найдены.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
