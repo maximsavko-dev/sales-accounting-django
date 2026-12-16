@@ -1,0 +1,75 @@
+{% extends "sales/base.html" %}
+{% block title %}Новый товар — Учёт продаж{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Новый товар</h1>
+  <a href="{{ next|default:'/products/' }}" class="btn">← Назад</a>
+</div>
+
+{% if error %}
+<div class="alert alert-err">{{ error }}</div>
+{% endif %}
+
+<form method="post" class="card" style="max-width:720px;">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}" />
+
+  <div class="form-grid" style="margin-bottom:14px;">
+    <div class="field">
+      <label for="sku">Артикул</label>
+      <input id="sku" name="sku" type="text" value="{{ form.sku }}" placeholder="Например, 5309397" required />
+    </div>
+    <div class="field">
+      <label for="shelf_price">Цена на полке, ₸</label>
+      <input id="shelf_price" name="shelf_price" type="number" min="0" step="0.01" value="{{ form.shelf_price }}" placeholder="15000" required />
+    </div>
+  </div>
+
+  <div class="field" style="margin-bottom:14px;">
+    <label for="name">Наименование</label>
+    <input id="name" name="name" type="text" value="{{ form.name }}" placeholder="Краска интерьерная матовая BW 4,5л" required />
+  </div>
+
+  <div class="form-grid" style="margin-bottom:14px;">
+    <div class="field">
+      <label for="brand_id">Бренд (из справочника)</label>
+      <select id="brand_id" name="brand_id">
+        <option value="">— Выберите бренд —</option>
+        {% for b in brands %}
+        <option value="{{ b.id }}" {% if form.brand_id == b.id|stringformat:"s" %}selected{% endif %}>{{ b.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="new_brand_name">Или введите новый бренд</label>
+      <input id="new_brand_name" name="new_brand_name" type="text" value="{{ form.new_brand_name }}" placeholder="Оставьте пустым, если выбран слева" />
+    </div>
+  </div>
+
+  <div class="form-grid" style="margin-bottom:14px;">
+    <div class="field">
+      <label for="category_id">Категория (из справочника)</label>
+      <select id="category_id" name="category_id">
+        <option value="">— Выберите категорию —</option>
+        {% for c in categories %}
+        <option value="{{ c.id }}" {% if form.category_id == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="new_category_name">Или введите новую категорию</label>
+      <input id="new_category_name" name="new_category_name" type="text" value="{{ form.new_category_name }}" placeholder="Оставьте пустым, если выбрана слева" />
+    </div>
+  </div>
+
+  <div class="field" style="max-width:220px;margin-bottom:18px;">
+    <label for="volume_liters">Объём, л (0 — если не краска)</label>
+    <input id="volume_liters" name="volume_liters" type="number" min="0" step="0.01" value="{{ form.volume_liters }}" />
+  </div>
+
+  <div style="display:flex;gap:10px;">
+    <button type="submit" class="btn btn-blue">Добавить товар</button>
+    <a href="{{ next|default:'/products/' }}" class="btn">Отмена</a>
+  </div>
+</form>
+{% endblock %}
