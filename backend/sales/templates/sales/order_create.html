@@ -1,0 +1,216 @@
+{% extends "sales/base.html" %}
+{% block title %}Новый чек — Учёт продаж{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Новый чек</h1>
+  </div>
+  <a href="{% url 'orders_list' %}" class="btn">← Все продажи</a>
+</div>
+
+{% if error %}
+<div class="alert alert-err">{{ error }}</div>
+{% endif %}
+
+<form method="post" id="saleForm">
+  {% csrf_token %}
+
+  <!-- Реквизиты чека -->
+  <section class="card" style="margin-bottom:16px;">
+    <h2>Реквизиты</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="doc_number">Номер чека</label>
+        <input id="doc_number" name="doc_number" type="text" value="{{ form.doc_number }}" required />
+      </div>
+
+      <div class="field">
+        <label for="doc_datetime">Дата и время</label>
+        <input id="doc_datetime" name="doc_datetime" type="datetime-local" value="{{ form.doc_datetime }}" required />
+      </div>
+
+      <div class="field">
+        <label for="department_id">Филиал</label>
+        <select id="department_id" name="department_id" required>
+          {% for d in departments %}
+          <option value="{{ d.id }}" {% if form.department_id == d.id|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="manager_id">Менеджер</label>
+        <select id="manager_id" name="manager_id" required>
+          {% for m in managers %}
+          <option value="{{ m.id }}" {% if form.manager_id == m.id|stringformat:"s" %}selected{% endif %}>{{ m.code }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="client_id">Клиент</label>
+        <select id="client_id" name="client_id" required>
+          {% for c in clients %}
+          <option value="{{ c.id }}" {% if form.client_id == c.id|stringformat:"s" %}selected{% endif %}>
+            {{ c.code }} · {{ c.segment.name }}
+          </option>
+          {% endfor %}
+          <option value="__new__" {% if form.client_id == "__new__" %}selected{% endif %}>+ Создать нового клиента</option>
+        </select>
+      </div>
+
+      <div class="field hidden" id="newClientSegmentWrap">
+        <label for="new_client_segment_id">Сегмент нового клиента</label>
+        <select id="new_client_segment_id" name="new_client_segment_id">
+          {% for s in segments %}
+          <option value="{{ s.id }}" {% if form.new_client_segment_id == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="organization_id">Организация</label>
+        <select id="organization_id" name="organization_id" required>
+          {% for o in organizations %}
+          <option value="{{ o.id }}" {% if form.organization_id == o.id|stringformat:"s" %}selected{% endif %}>{{ o.code }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <!-- Позиции чека -->
+  <section class="card">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
+      <h2 style="margin:0;">Товары в чеке</h2>
+      <a href="{% url 'product_create' %}?next={% url 'order_create' %}" style="font-size:13px;">
+        Нет нужного товара? Добавить в каталог →
+      </a>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="min-width:300px;">Товар</th>
+            <th style="width:110px;">Кол-во</th>
+            <th style="width:140px;">Цена, ₸</th>
+            <th class="num" style="width:140px;">Сумма</th>
+            <th style="width:44px;"></th>
+          </tr>
+        </thead>
+        <tbody id="itemsBody"></tbody>
+      </table>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-top:16px;padding-top:16px;border-top:1px solid #F1F3F5;">
+      <button type="button" id="addRowBtn" class="btn">+ Добавить позицию</button>
+
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:18px;">
+        <div style="text-align:right;">
+          <div class="muted" style="font-size:12px;">Итого по чеку <span id="totalLitersHint"></span></div>
+          <div id="grandTotal" style="font-size:22px;font-weight:700;color:#111827;">0 ₸</div>
+        </div>
+        <button type="submit" class="btn btn-blue" style="padding:10px 20px;font-size:14px;">Сохранить чек</button>
+      </div>
+    </div>
+  </section>
+</form>
+
+<script>
+  const PRODUCTS = {{ products_json|safe }};
+  const productsById = new Map(PRODUCTS.map((p) => [String(p.id), p]));
+
+  const itemsBody = document.getElementById('itemsBody');
+  const addRowBtn = document.getElementById('addRowBtn');
+  const grandTotalEl = document.getElementById('grandTotal');
+  const totalLitersEl = document.getElementById('totalLitersHint');
+  const clientSelect = document.getElementById('client_id');
+  const newSegmentWrap = document.getElementById('newClientSegmentWrap');
+
+  function formatMoney(val) {
+    return Math.round(val).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + '\u00a0₸';
+  }
+
+  function syncNewClientVisibility() {
+    if (clientSelect.value === '__new__') {
+      newSegmentWrap.classList.remove('hidden');
+    } else {
+      newSegmentWrap.classList.add('hidden');
+    }
+  }
+  clientSelect.addEventListener('change', syncNewClientVisibility);
+  syncNewClientVisibility();
+
+  function recalcTotals() {
+    let totalSum = 0;
+    let totalLiters = 0;
+    itemsBody.querySelectorAll('tr').forEach((tr) => {
+      const sel = tr.querySelector('select[name="product_id"]');
+      const qtyInput = tr.querySelector('input[name="qty"]');
+      const priceInput = tr.querySelector('input[name="unit_price"]');
+      const rowTotalCell = tr.querySelector('.row-total');
+
+      const qty = parseFloat(qtyInput.value) || 0;
+      const price = parseFloat(priceInput.value) || 0;
+      const sum = qty * price;
+      totalSum += sum;
+
+      const prod = productsById.get(sel.value);
+      if (prod && prod.volume > 0) {
+        totalLiters += prod.volume * qty;
+      }
+      rowTotalCell.textContent = formatMoney(sum);
+    });
+
+    grandTotalEl.textContent = formatMoney(totalSum);
+    totalLitersEl.textContent = totalLiters > 0 ? `(${totalLiters.toFixed(1).replace('.', ',')} л)` : '';
+  }
+
+  function addItemRow() {
+    const tr = document.createElement('tr');
+    const optionsHtml = [
+      '<option value="">Выберите товар...</option>',
+      ...PRODUCTS.map((p) => {
+        const vol = p.volume > 0 ? ` · ${p.volume} л` : '';
+        return `<option value="${p.id}">[${p.sku}] ${p.brand} — ${p.name}${vol}</option>`;
+      }),
+    ].join('');
+
+    tr.innerHTML = `
+      <td><select name="product_id" required style="width:100%;">${optionsHtml}</select></td>
+      <td><input name="qty" type="number" min="1" step="1" value="1" required style="width:100%;" /></td>
+      <td><input name="unit_price" type="number" min="0" step="0.01" value="0" required style="width:100%;" /></td>
+      <td class="num"><strong class="row-total">0 ₸</strong></td>
+      <td class="num"><button type="button" class="btn remove-row-btn" style="padding:5px 9px;" title="Удалить строку">×</button></td>
+    `;
+
+    const sel = tr.querySelector('select[name="product_id"]');
+    const qtyInput = tr.querySelector('input[name="qty"]');
+    const priceInput = tr.querySelector('input[name="unit_price"]');
+    const removeBtn = tr.querySelector('.remove-row-btn');
+
+    sel.addEventListener('change', () => {
+      const prod = productsById.get(sel.value);
+      if (prod) {
+        priceInput.value = prod.price;
+      }
+      recalcTotals();
+    });
+    qtyInput.addEventListener('input', recalcTotals);
+    priceInput.addEventListener('input', recalcTotals);
+    removeBtn.addEventListener('click', () => {
+      if (itemsBody.querySelectorAll('tr').length > 1) {
+        tr.remove();
+        recalcTotals();
+      }
+    });
+
+    itemsBody.appendChild(tr);
+    recalcTotals();
+  }
+
+  addRowBtn.addEventListener('click', addItemRow);
+  addItemRow();
+</script>
+{% endblock %}
