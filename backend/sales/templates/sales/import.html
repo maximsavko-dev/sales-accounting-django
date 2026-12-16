@@ -1,0 +1,92 @@
+{% extends "sales/base.html" %}
+{% block title %}Загрузить файл — Учёт продаж{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Загрузка данных</h1>
+</div>
+
+{% if error_message %}
+<div class="alert alert-err">{{ error_message }}</div>
+{% endif %}
+
+{% if summary %}
+<div class="alert alert-ok">
+  <strong>Готово!</strong> Обработано строк: {{ summary.rows_total }}. Добавлено новых чеков: <strong>{{ summary.documents_created }}</strong>, пропущено дублей: <strong>{{ summary.documents_skipped }}</strong>.
+  {% if summary.warnings %}
+    <div style="margin-top:8px;"><strong>Замечания проверки ({{ summary.warnings|length }}):</strong></div>
+    <ul style="margin:4px 0 0 18px;">
+      {% for w in summary.warnings %}<li>{{ w }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+  {% if summary.errors %}
+    <div style="margin-top:8px;color:#991B1B;"><strong>Ошибки ({{ summary.errors|length }}):</strong></div>
+    <ul style="margin:4px 0 0 18px;color:#991B1B;">
+      {% for e in summary.errors %}<li>{{ e }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="main-grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));margin-bottom:16px;">
+  <section class="card">
+    <h2>Файл CSV или Excel</h2>
+    <p class="muted" style="font-size:13.5px;margin-top:0;">
+      Выберите выгрузку продаж — система сама проверит формат, уберёт лишние пробелы и пропустит уже загруженные чеки.
+    </p>
+    <form method="post" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:12px;">
+      {% csrf_token %}
+      <input type="file" name="file" accept=".csv,.xlsx" required />
+      <div><button type="submit" class="btn btn-primary">Загрузить файл</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Ссылка на Google Таблицу</h2>
+    <p class="muted" style="font-size:13.5px;margin-top:0;">
+      Вставьте ссылку на открытую таблицу — данные подтянутся и обновятся в базе автоматически.
+    </p>
+    <form method="post" style="display:flex;flex-direction:column;gap:12px;">
+      {% csrf_token %}
+      <input type="url" name="google_sheet_url" placeholder="https://docs.google.com/spreadsheets/d/..." required />
+      <div><button type="submit" class="btn btn-blue">Импортировать из таблицы</button></div>
+    </form>
+  </section>
+</div>
+
+<section class="card table-wrap">
+  <h2>История загрузок</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Дата</th>
+        <th>Источник</th>
+        <th>Сотрудник</th>
+        <th class="num">Новых чеков</th>
+        <th class="num">Дублей</th>
+        <th class="num">Замечаний</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for log in logs %}
+      <tr>
+        <td style="white-space:nowrap;">{{ log.created_at|date:"d.m.Y H:i" }}</td>
+        <td>
+          {{ log.source_name }}
+          {% if log.warnings_json %}
+            <div class="muted" style="font-size:12px;margin-top:3px;">
+              {% for note in log.warnings_json|slice:":3" %}• {{ note }}<br />{% endfor %}
+            </div>
+          {% endif %}
+        </td>
+        <td class="muted">{% if log.uploaded_by %}{{ log.uploaded_by.username }}{% else %}система{% endif %}</td>
+        <td class="num"><strong>{{ log.documents_created }}</strong></td>
+        <td class="num">{{ log.documents_skipped }}</td>
+        <td class="num">{{ log.warnings_count }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="muted">Загрузок ещё не было.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

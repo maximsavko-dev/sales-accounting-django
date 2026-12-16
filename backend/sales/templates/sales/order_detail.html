@@ -1,0 +1,64 @@
+{% extends "sales/base.html" %}
+{% load sales_extras %}
+{% block title %}Чек {{ doc.doc_number }} — Учёт продаж{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;">
+  <a href="{% url 'orders_list' %}" class="btn">← Все продажи</a>
+  <form method="post" action="{% url 'order_delete' doc.pk %}" style="margin:0;" onsubmit="return confirm('Удалить чек {{ doc.doc_number }}?');">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger">Удалить чек</button>
+  </form>
+</div>
+
+<div class="card" style="margin-bottom:16px;">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:14px;">
+    <div>
+      <h1 style="margin-bottom:4px;">Чек {{ doc.doc_number }}</h1>
+      <div class="muted" style="font-size:13px;">{{ doc.doc_datetime|date:"d.m.Y в H:i:s" }}</div>
+    </div>
+    <div style="font-size:24px;font-weight:700;">{{ doc.total_amount|fmt_money }}</div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;font-size:13.5px;padding-top:12px;border-top:1px solid #F1F3F5;">
+    <div><span class="muted">Филиал:</span><br /><strong>{{ doc.department.name }}</strong></div>
+    <div><span class="muted">Менеджер:</span><br /><strong>{{ doc.manager.code }}</strong></div>
+    <div><span class="muted">Клиент:</span><br /><strong>{{ doc.client.code }} ({{ doc.client.segment.name }})</strong></div>
+    <div><span class="muted">Организация:</span><br /><strong>{{ doc.organization.code }}</strong></div>
+  </div>
+</div>
+
+<div class="card table-wrap">
+  <h2>Состав чека</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Артикул</th>
+        <th>Наименование</th>
+        <th>Бренд</th>
+        <th class="num">Объём</th>
+        <th class="num">Кол-во</th>
+        <th class="num">Цена</th>
+        <th class="num">Сумма</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in doc.items.all %}
+      <tr>
+        <td class="muted">{{ item.product.sku }}</td>
+        <td><strong>{{ item.product.name }}</strong></td>
+        <td>{{ item.product.brand.name }}</td>
+        <td class="num">{% if item.product.volume_liters > 0 %}{{ item.product.volume_liters|fmt_num:2 }} л{% else %}—{% endif %}</td>
+        <td class="num">{{ item.qty|fmt_num:0 }}</td>
+        <td class="num">{{ item.unit_price|fmt_money }}</td>
+        <td class="num"><strong>{{ item.line_total|fmt_money }}</strong></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="6" style="text-align:right;font-weight:600;border-top:1px solid #E5E7EB;border-bottom:none;">Итого по чеку:</td>
+        <td class="num" style="font-weight:700;border-top:1px solid #E5E7EB;border-bottom:none;">{{ doc.total_amount|fmt_money }}</td>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+{% endblock %}
